@@ -1,4 +1,7 @@
 server.js
-netlify.toml
 start.bat
 data
+netlify.toml
+*.md
+.env
+.env.*
