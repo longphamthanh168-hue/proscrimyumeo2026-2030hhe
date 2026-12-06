@@ -2,7 +2,6 @@
   "version": 2,
   "framework": null,
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/", "destination": "/admin.html" },
     { "source": "/dang-ky/(.*)", "destination": "/index.html" }

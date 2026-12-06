@@ -561,9 +561,11 @@ const LOW_END=(()=>{try{if(matchMedia('(prefers-reduced-motion: reduce)').matche
 /*@@ FILE: js/db.js @@*/
 /* Tầng dữ liệu (LocalStorage - bản demo Windows). Khi lên VPS: giữ nguyên các hàm async này, thay thân hàm bằng fetch('/api/...') tới Node.js + MySQL. */
 /* Chế độ MÁY CHỦ (server.js gắn window.YM_API=1): mọi đọc/ghi đi qua /api, dữ liệu dùng chung mọi máy. */
-function RDB(){const j=async(m,u,b)=>{const r=await fetch('/api/'+u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined});
+function RDB(){const j=async(m,u,b)=>{let r;
+ try{r=await fetch('/api/'+u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined})}
+ catch(net){const e=new Error('Không kết nối API (/api). Kiểm tra deploy Vercel + biến SUPABASE');e.network=1;throw e}
  if(r.status===401&&u!=='login'){try{sessionStorage.removeItem('tbm_s')}catch(e){}if(/^\/admin/.test(location.pathname)&&location.hash!=='#/login'){location.hash='#/login';setTimeout(()=>location.reload(),30)}throw new Error('Phiên đăng nhập đã hết, vui lòng đăng nhập lại')}
- const d=await r.json().catch(()=>null);if(!r.ok){const e=new Error((d&&d.error)||('Lỗi máy chủ '+r.status));e.field=d&&d.field;throw e}return d};
+ const d=await r.json().catch(()=>null);if(!r.ok){const e=new Error((d&&d.error)||('Lỗi máy chủ '+r.status));e.field=d&&d.field;e.status=r.status;throw e}return d};
  return{uid:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),api:j,
  async hash(s){if(!(window.crypto&&crypto.subtle))throw new Error('Trình duyệt không hỗ trợ mã hóa');const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tbm:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')},
  async init(){},list:c=>j('GET','db/'+c),get:(c,id)=>j('GET','db/'+c+'/'+encodeURIComponent(id)),create:(c,o)=>j('POST','db/'+c,o),update:(c,id,o)=>j('PUT','db/'+c+'/'+encodeURIComponent(id),o),remove:(c,id)=>j('DELETE','db/'+c+'/'+encodeURIComponent(id)),
@@ -667,7 +669,7 @@ const pad=n=>String(n).padStart(2,'0'),dmy=d=>pad(d.getDate())+'/'+pad(d.getMont
 /* Giờ Việt Nam (không phụ thuộc múi giờ máy người xem). "Ngày thi đấu" bắt đầu 06:00, khung trước 06:00 là đêm cùng ngày */
 let ST={};const API=!!window.YM_API;
 /* Team công khai hôm nay (máy chủ chỉ trả slot, ngày, tên, logo, trạng thái — không lộ Code Name / ID game) */
-async function pubTeams(){if(API){const r=await fetch('/api/public',{cache:'no-store'});const d=await r.json();ST={...ST,slots:d.slots,regOpen:d.regOpen};return d.teams||[]}return(await DB.list('teams')).filter(x=>x.status!=='REJECTED')}
+async function pubTeams(){try{if(API){const r=await fetch('/api/public',{cache:'no-store'});if(!r.ok)throw new Error('API '+r.status);const d=await r.json();ST={...ST,slots:d.slots,regOpen:d.regOpen};return d.teams||[]}return(await DB.list('teams')).filter(x=>x.status!=='REJECTED')}catch(e){console.warn('[pubTeams]',e);return[]}}
 const vnNow=()=>new Date(Date.now()+(420+new Date().getTimezoneOffset())*60000);
 const cycD=()=>{const n=vnNow();n.setHours(0,0,0,0);if(vnNow().getHours()<6)n.setDate(n.getDate()-1);return n},cyc=()=>iso(cycD());
 const slOrd=t=>{const[h,m]=String(t).split(':').map(Number);return(h<6?h+24:h)*60+m};
@@ -950,7 +952,24 @@ function hlpInit(root){const L=(window._hlAll||[]).slice();if(!L.length)return;c
  show(i)}
 
 window.addEventListener('hashchange',route);
-(async()=>{await DB.init();const st=await DB.get('settings','main');LG=(st&&st.logo)||LOGO;NM=(st&&st.siteName)||NAME;const l=document.createElement('link');l.rel='icon';l.href=LG;document.head.append(l);document.title=NM+' • '+CFG.tag.toUpperCase();route()})();
+(async()=>{
+ try{await DB.init()}catch(e){console.warn('[DB.init]',e)}
+ let st={};
+ try{st=await DB.get('settings','main')||{}}catch(e){
+  console.warn('[settings]',e);
+  try{
+   const t=document.createElement('div');
+   t.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;background:#4a3558;color:#fff;padding:10px 16px;border-radius:12px;font:600 13px system-ui;max-width:92vw;text-align:center;box-shadow:0 8px 24px #0004';
+   t.textContent='Không kết nối được máy chủ (API). Kiểm tra SUPABASE_URL trên Vercel rồi Redeploy.';
+   document.body.append(t);
+   setTimeout(()=>t.remove(),12000);
+  }catch(x){}
+ }
+ LG=(st&&st.logo)||LOGO;NM=(st&&st.siteName)||NAME;
+ try{const l=document.createElement('link');l.rel='icon';l.href=LG;document.head.append(l)}catch(e){}
+ document.title=NM+' • '+CFG.tag.toUpperCase();
+ try{await route()}catch(e){console.error('[route]',e);try{document.getElementById('app').innerHTML='<div style="padding:40px;text-align:center;font:600 15px system-ui;color:#4a3558"><h2>Không tải được trang</h2><p style="opacity:.8">'+String(e.message||e)+'</p><button onclick="location.reload()" style="margin-top:12px;padding:10px 18px;border:0;border-radius:10px;background:#f472b6;color:#fff;font-weight:700;cursor:pointer">Tải lại</button></div>'}catch(x){}}
+})();
 
 
 /* ===== NHẠC NỀN + TRÌNH PHÁT Ở GÓC (bật/tắt) — dùng chung website và Admin ===== */
