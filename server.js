@@ -46,13 +46,13 @@ if (USE_SUPABASE) {
     sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
-    console.log('[DB] Đang dùng Supabase (Postgres thật)');
+    console.log('\x1b[38;2;244;114;182m[DB]\x1b[0m Supabase (Postgres) · sẵn sàng');
   } catch (e) {
     console.error('[DB] Thiếu package @supabase/supabase-js. Chạy: npm install @supabase/supabase-js');
     process.exit(1);
   }
 } else {
-  console.log('[DB] Đang dùng file JSON (data/db.json). Muốn dùng Supabase hãy set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY');
+  console.log('\x1b[38;2;244;114;182m[DB]\x1b[0m File JSON (data/db.json) · set SUPABASE_URL để dùng Postgres');
 }
 
 // ---------- Utils ----------
@@ -990,7 +990,7 @@ const server = http.createServer(async (req, res) => {
         await sb.from('admins').insert({
           id: 'a1', username: 'adminyumeo', pass: ADMIN0, role: 'superadmin', created_at: Date.now()
         });
-        console.log('[DB] Đã tạo admin mặc định: adminyumeo');
+        console.log('\x1b[38;2;74;222;128m[DB]\x1b[0m Admin mặc định: adminyumeo');
       }
       const s = await sbGetSettings();
       if (!s.siteName) {
@@ -998,7 +998,7 @@ const server = http.createServer(async (req, res) => {
           siteName: 'PRO SCRIM YUMEO', warn: 7, botUrl: '', botToken: '',
           regKey: newKey(), regOpen: true
         });
-        console.log('[DB] Đã tạo settings mặc định');
+        console.log('\x1b[38;2;74;222;128m[DB]\x1b[0m Settings mặc định đã tạo');
       }
     } catch (e) {
       console.error('[DB] Lỗi khởi tạo Supabase:', e.message);
@@ -1008,10 +1008,41 @@ const server = http.createServer(async (req, res) => {
 
   server.listen(PORT, async () => {
     const s = await getSettings();
-    console.log('\n  PRO SCRIM YUMEO đang chạy (Node.js)');
-    console.log('  Database : ' + (USE_SUPABASE ? 'Supabase (Postgres)' : 'data/db.json'));
-    console.log('  Website  : http://localhost:' + PORT + '/');
-    console.log('  Admin    : http://localhost:' + PORT + '/admin');
-    console.log('  Link ĐK  : http://localhost:' + PORT + '/dang-ky/' + (s.regKey || '...') + '\n');
+    const reg = s.regKey || '...';
+    // ANSI: hồng pastel cho terminal hiện đại (Windows Terminal / VS Code)
+    const P = {
+      r: '\x1b[0m',
+      bold: '\x1b[1m',
+      dim: '\x1b[2m',
+      pink: '\x1b[38;2;244;114;182m',
+      pink2: '\x1b[38;2;249;168;212m',
+      rose: '\x1b[38;2;251;207;232m',
+      white: '\x1b[38;2;255;245;250m',
+      mute: '\x1b[38;2;180;140;165m',
+      ok: '\x1b[38;2;74;222;128m',
+      line: '\x1b[38;2;243;184;214m'
+    };
+    const L = P.line + '  ─────────────────────────────────────────────────' + P.r;
+    const logo = [
+      '',
+      P.pink2 + '              .·:·.·:·  ✦  ·:·.·:·.' + P.r,
+      P.pink + P.bold + '           ✦  PRO  SCRIM  YUMEO  ✦' + P.r,
+      P.rose + '              ♡  soft pink edition  ♡' + P.r,
+      P.pink2 + '              ·:·.·:·  ✦  ·:·.·:·.' + P.r,
+      ''
+    ].join('\n');
+    const row = (k, v, c) => '  ' + P.mute + k.padEnd(10) + P.r + (c || P.white) + v + P.r;
+    console.log(logo);
+    console.log(L);
+    console.log(row('Status', 'ONLINE  ●', P.ok + P.bold));
+    console.log(row('Runtime', 'Node.js'));
+    console.log(row('Database', USE_SUPABASE ? 'Supabase (Postgres)' : 'data/db.json'));
+    console.log(L);
+    console.log(row('Website', 'http://localhost:' + PORT + '/', P.pink + P.bold));
+    console.log(row('Admin', 'http://localhost:' + PORT + '/admin', P.pink2));
+    console.log(row('Link ĐK', 'http://localhost:' + PORT + '/dang-ky/' + reg, P.rose));
+    console.log(L);
+    console.log(P.dim + P.mute + '  Tip: mở Website trên trình duyệt · Ctrl+C để dừng' + P.r);
+    console.log('');
   });
 })();
